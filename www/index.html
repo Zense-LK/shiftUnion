@@ -419,7 +419,7 @@ body.demo-mode .demo-hint{display:block}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const DEMO=/*DEMO*/false;
 const lsg=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},lss=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const SD={basic:30000,div:220,m15:1.5,m20:2,ss:'13:00',se:'21:15',cut:'12:00',post:true,epf:8,cyc:1,cur:'LKR',lateAllow:180,satOn:true,sa:'13:00',sb:'17:00',ta:100};
+const SD={basic:30000,div:220,m15:1.5,m20:2,ss:'13:00',se:'21:15',cut:'12:00',post:true,epf:8,cyc:1,cur:'LKR',lateAllow:180,satOn:true,hd:6,sa:'13:00',sb:'17:00',ta:100};
 const S=Object.assign({},SD,DEMO?{}:lsg('st2',{}));
 let H,R15,R20;const D1=864e5;const rates=()=>{H=S.basic/S.div;R15=H*S.m15;R20=H*S.m20};rates();
 let demoActive=false;
@@ -470,7 +470,7 @@ function calc(e,now=Date.now()){const out=e.out||now,s1=hm(S.ss,e.in),e1=hm(S.se
     const before915=Math.max(0,Math.min(g.b,p915)-p0)/36e5;
     const after915=e.in<hm('12:00',e.in)?Math.max(0,g.b-Math.max(p0,p915))/36e5:0;
     o15+=before915+after915;}
-   if(S.satOn&&new Date(e.in).getDay()===6)o15+=Math.max(0,Math.min(g.b,hm(S.sb,e.in))-Math.max(g.a,hm(S.sa,e.in)))/36e5}});
+   if(S.satOn&&new Date(e.in).getDay()===S.hd)o15+=Math.max(0,Math.min(g.b,hm(S.sb,e.in))-Math.max(g.a,hm(S.sa,e.in)))/36e5}});
  if((e.t||'N')==='N'&&e.in>s1&&e.in<e1)late=Math.floor((e.in-s1)/6e4);
  return{h,o15,o20,late,tot:h}}
 const netOf=(o15,o20,late)=>{const ex=Math.max(0,late-S.lateAllow),ld=ex*H/60;return S.basic+o15*R15+o20*R20-ld-(S.basic-ld)*S.epf/100};
@@ -499,7 +499,7 @@ function forecast(){const[c0,c1]=cyc(),T=new Date();T.setHours(0,0,0,0);const t0
  const floor=cu.net,likely=Math.max(floor,netOf(cu.o15+p15,cu.o20+p20,cu.late+pl)),stretch=Math.max(likely,rem.length?q(ends,.9):likely);
  const pay=wd=>{const o=nn(wd);return o[0]*R15+o[1]*R20};let best=1;for(let d=1;d<7;d++)if(pay(d)>pay(best))best=d;
  const wk=(a,b)=>{let o=0;L.forEach(e=>{if(e.in>=t0-a*D1&&e.in<t0-b*D1){const c=calc(e);o+=c.o15+c.o20}});return o},w1=wk(14,0),w0=wk(28,14);
- return{pay,cu,floor,likely,stretch,fan,rem,remWD:rem.filter(d=>d>0&&d<6).length,remSat:rem.filter(d=>d===6).length,weeks:Math.max(1,rem.length/7),best,trend:(w1-w0)/(w0+w1+2)*100,pl,c0,c1,t0,q}}
+ return{pay,cu,floor,likely,stretch,fan,rem,remWD:rem.filter(d=>d>0&&d<6).length,remSat:rem.filter(d=>d===S.hd).length,weeks:Math.max(1,rem.length/7),best,trend:(w1-w0)/(w0+w1+2)*100,pl,c0,c1,t0,q}}
 /* render outlook */
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 let outlookMotionCache=null;
@@ -530,8 +530,8 @@ function strategy(A,f){if(A.shifts<6){$('#bp').innerHTML='<div class="sup">Log a
  const cap=12,c=[],tk={};let used=0,gain=0;const out=[];
  for(let wd=1;wd<=5;wd++){const w=A.W[wd];if(w.wr<.4)continue;c.push({wd,k:'e',h:Math.min(4,Math.max(1.5,Math.round((w.ae||1.5)*2)/2)),sc:w.er*2+(1-w.lr)});c.push({wd,k:'a',h:Math.min(3,Math.max(1,Math.round((w.as||1)*2)/2)),sc:w.sr*1.5+(1-w.lr)*.5})}
  c.sort((a,b)=>b.sc-a.sc).forEach(x=>{if(tk[x.wd]||used+x.h>cap)return;tk[x.wd]=1;used+=x.h;out.push(x)});out.sort((a,b)=>a.wd-b.wd);
- const sat=A.W[6],rows=[];out.forEach(x=>{const g=x.h*R15;gain+=g;rows.push(`<div class="pl"><div class="d">${DN[x.wd]}</div><div class="grow">${x.k==='e'?'Start '+fT(toT(13-x.h))+' ('+x.h+'h early)':'Stay '+x.h+'h after '+fT(S.se)}</div><b>+${NF(g)}</b></div>`)});
- if(sat.wr>=.4&&S.satOn){const g=4*R15;gain+=g;rows.push(`<div class="pl"><div class="d">Sat</div><div class="grow">Keep the half-day, ${fT(S.sa)} to ${fT(S.sb)}</div><b>+${NF(g)}</b></div>`)}
+ const half=A.W[S.hd],rows=[];out.forEach(x=>{const g=x.h*R15;gain+=g;rows.push(`<div class="pl"><div class="d">${DN[x.wd]}</div><div class="grow">${x.k==='e'?'Start '+fT(toT(13-x.h))+' ('+x.h+'h early)':'Stay '+x.h+'h after '+fT(S.se)}</div><b>+${NF(g)}</b></div>`)});
+ if(half.wr>=.4&&S.satOn){const g=4*R15;gain+=g;rows.push(`<div class="pl"><div class="d">${DN[S.hd]}</div><div class="grow">Keep the ${DN[S.hd]} half-day, ${fT(S.sa)} to ${fT(S.sb)}</div><b>+${NF(g)}</b></div>`)}
  $('#bp').innerHTML=rows.join('')||'<div class="sup">Your usual days already earn the most OT you can safely add.</div>';$('#bpw').textContent=S.cur+' '+NF(gain)+' · '+used.toFixed(1)+'h extra';
  window._plan={out,weeks:f.weeks,remWD:f.remWD}}
 $('#bpa').onclick=()=>{const p=window._plan,f=window._f;if(!p||!p.out.length){toast('No plan yet');return}const e=p.out.filter(x=>x.k==='e'),a=p.out.filter(x=>x.k==='a');
@@ -543,7 +543,7 @@ function patterns(A,f){const o=[],W=A.W,cu=f.cu;if(A.shifts<6){$('#pa').innerHTM
   o.push(['wb_sunny',`You start early on ${nm(top)} (${Math.round(top[0][1].er*100)}% of the time, about ${avg.toFixed(1)}h before ${fT(S.ss)}). Next ${nx?DF[nx.getDay()].slice(0,-1):'one'}: expect +${S.cur} ${NF(avg*R15)}.`])}
  const lt=W.map((w,i)=>[i,w]).filter(([i,w])=>w.lr>=.3&&w.late>=2).sort((a,b)=>b[1].lm-a[1].lm)[0];
  if(lt)o.push(['timer',`${DF[lt[0]]} are your late day: about ${Math.round(lt[1].al)} min, ${Math.round(lt[1].lr*100)}% of the time. Allowance used this cycle: ${fh(cu.late)} of ${fh(S.lateAllow)}.`]);
- const st=W[6];if(st.work>=2)o.push(['calendar_today',`Saturdays: you worked ${st.work} of the last ${st.n}, averaging ${S.cur} ${NF(st.work?st.pay/st.work:0)} OT each.`]);
+ const st=W[S.hd];if(st.work>=2)o.push(['calendar_today',`${DN[S.hd]}s: you worked ${st.work} of the last ${st.n}, averaging ${S.cur} ${NF(st.work?st.pay/st.work:0)} OT each.`]);
  const o2=W.reduce((s,w)=>s+w.ot2,0);if(o2)o.push(['local_fire_department',`OT 2.0 days: ${o2} in the last 12 weeks, one every ${Math.max(1,Math.round(12/o2))} weeks. One is worth ${S.cur} ${NF(8*R20)}.`]);
  $('#pa').innerHTML=o.length?o.map(([i,t])=>`<div class="pi"><span class="ms f">${i}</span><div>${t}</div></div>`).join(''):'<div class="sup">No strong habits yet. Keep logging.</div>'}
 function planner(){const f=window._f;if(!f)return;const cu=f.cu,hr=eh(),g1=PL.sd*hr*R15,g2=PL.ad*PL.ah*R15,g3=PL.o2*PL.ol*R20,pn=f.likely+g1+g2+g3,wk=(PL.sd*hr+PL.ad*PL.ah+PL.o2*PL.ol)/f.weeks;
@@ -551,7 +551,7 @@ function planner(){const f=window._f;if(!f)return;const cu=f.cu,hr=eh(),g1=PL.sd
  $('#g1').textContent='+'+NF(g1);$('#g2').textContent='+'+NF(g2);$('#g3').textContent='+'+NF(g3);$('#pn').textContent='LKR '+NF(pn);
  const g=wk<=12?['battery_charging_full','Sustainable']:wk<=16?['battery_5_bar','Pushing it']:['battery_alert','Rest soon'];$('#bgz').innerHTML=`<span class="ms" style="display:inline-block;font-size:16px">${g[0]}</span>${g[1]} · ${wk.toFixed(0)}h/wk extra`;
  $('#gp').style.width=Math.min(100,pn/PL.g*100)+'%';const gap=PL.g-pn;$('#gt').textContent=gap<=0?`Goal reached, +LKR ${NF(-gap)} to spare`:`LKR ${NF(gap)} to go ≈ ${hr&&Math.ceil(gap/(hr*R15))<=f.remWD?Math.ceil(gap/(hr*R15))+' more early starts or ':''}${Math.ceil(gap/(PL.ol*R20))} OT 2.0 shifts`;
- $('#st').innerHTML=[['wb_sunny','Start at '+fT(PL.st),'+LKR '+NF(hr*R15)+' / day',hr?hr.toFixed(1)+'h of OT 1.5 · '+f.remWD+' weekdays left':'Before 12:00 to earn OT','bolt','pc'],['more_time','Stay '+PL.ah+'h after','+LKR '+NF(PL.ah*R15)+' / day','OT 1.5 after 9:15','bob','dk'],['local_fire_department','OT 2.0 shift','+LKR '+NF(PL.ol*R20)+' / shift',PL.ol+'h · '+PL.o2+' planned','fire','tc'],['calendar_today','Saturday half-day','+LKR '+NF(4*R15)+' / day',f.remSat+' Saturdays left','bar','sc']].map(([i,t,v,s,c,k])=>`<div class="card ${k}"><div class="cb sm" data-i="${i}" data-c="${c}"></div><div class="lbl" style="margin-top:10px">${t}</div><div class="t2" style="margin-top:4px">${v}</div><div class="sup">${s}</div></div>`).join('')+`<div class="card ec wide"><div class="row"><div class="cb sm" data-i="timer_off" data-c="shake"></div><div class="grow"><div class="t2">Protect your allowance</div><div class="sup">${fh(Math.max(0,S.lateAllow-cu.late))} left · each minute over costs LKR ${m2(H/60)}</div></div></div></div>`;mk()}
+ $('#st').innerHTML=[['wb_sunny','Start at '+fT(PL.st),'+LKR '+NF(hr*R15)+' / day',hr?hr.toFixed(1)+'h of OT 1.5 · '+f.remWD+' weekdays left':'Before 12:00 to earn OT','bolt','pc'],['more_time','Stay '+PL.ah+'h after','+LKR '+NF(PL.ah*R15)+' / day','OT 1.5 after 9:15','bob','dk'],['local_fire_department','OT 2.0 shift','+LKR '+NF(PL.ol*R20)+' / shift',PL.ol+'h · '+PL.o2+' planned','fire','tc'],['calendar_today',DN[S.hd]+' half-day','+LKR '+NF(4*R15)+' / day',f.remSat+' '+DN[S.hd]+'s left','bar','sc']].map(([i,t,v,s,c,k])=>`<div class="card ${k}"><div class="cb sm" data-i="${i}" data-c="${c}"></div><div class="lbl" style="margin-top:10px">${t}</div><div class="t2" style="margin-top:4px">${v}</div><div class="sup">${s}</div></div>`).join('')+`<div class="card ec wide"><div class="row"><div class="cb sm" data-i="timer_off" data-c="shake"></div><div class="grow"><div class="t2">Protect your allowance</div><div class="sup">${fh(Math.max(0,S.lateAllow-cu.late))} left · each minute over costs LKR ${m2(H/60)}</div></div></div></div>`;mk()}
 function plan(){const f=window._f,early=[],after=[];L.forEach(e=>{if(e.t!=='N')return;if(e.in<hm(S.cut,e.in))early.push((hm(S.ss,e.in)-e.in)/36e5);if(e.out>hm(S.se,e.in))after.push((e.out-hm(S.se,e.in))/36e5)});
  const md=a=>a.length?a.sort((x,y)=>x-y)[a.length>>1]:0,usual=md(early)||2,o2=Math.min(3,Math.round(L.filter(e=>e.t==='20'&&e.in>Date.now()-56*D1).length/8*f.weeks));
  let left=Math.max(0,12*f.weeks-o2*8);const ah=md(after)?Math.max(.5,Math.round(md(after)*2)/2):1,ad=Math.min(f.remWD,Math.floor(left*.3/ah));left-=ad*ah;
@@ -597,7 +597,7 @@ function stateOf(){if(!cur)return['Off duty','Ready when you are','bedtime','zz'
  if(((cur.split&&Date.now()>cur.split)?cur.t2:cur.t)==='20')return['OT 2.0 active','Every hour paid at 2×','local_fire_department','fire'];
  const n=Date.now(),s=hm(S.ss,cur.in),e=hm(S.se,cur.in);
  if(n<s)return cur.in<hm(S.cut,cur.in)?['OT 1.5 active','Early start bonus','bolt','bolt']:['Pre-shift','No OT yet','hourglass_top','flip'];
- if(n<=e)return new Date(n).getDay()===6&&n>=hm(S.sa,n)&&n<hm(S.sb,n)?['Saturday OT 1.5','Half-day hours','bolt','bolt']:['On shift','Ends in '+fmt(e-n),'work','work'];
+ if(n<=e)return new Date(n).getDay()===S.hd&&n>=hm(S.sa,n)&&n<hm(S.sb,n)?[DN[S.hd]+' OT 1.5','Half-day hours','bolt','bolt']:['On shift','Ends in '+fmt(e-n),'work','work'];
  return['OT 1.5 active','After shift end','bolt','bolt']}
 let totalsCache=null,totalsAt=0;const tabCache={revision:0,seen:Object.create(null),when:Object.create(null)};
 function tick(){if(document.hidden)return;
@@ -897,12 +897,12 @@ $('#e_s').onclick=()=>{const a=new Date($('#e_in').value).getTime(),ov=$('#e_out
  if(ex){delete ex.split;delete ex.t2;Object.assign(ex,o)}else L.push(Object.assign({id:Date.now()},o));
  cur=L.find(x=>!x.out)||null;keep('log',L);closeAll();$('#ct').textContent=cur?'Clock out':'Clock in';$('#clk').classList.toggle('on',!!cur);build();toast('Shift saved')};
 /* pay rules */
-const PF=[['basic','Basic salary','number'],['cur','Currency','text'],['div','Hourly divisor (basic ÷ this)','number'],['m15','OT 1.5 multiplier','number'],['m20','OT 2.0 multiplier','number'],['ss','Shift start','time'],['se','Shift end','time'],['cut','Early OT 1.5 if check-in before','time'],['post','Hours after shift end are OT 1.5','chk'],['epf','EPF employee %','number'],['lateAllow','Late allowance (minutes per cycle)','number'],['satOn','Saturday half-day is OT 1.5','chk'],['sa','Saturday OT from','time'],['sb','Saturday OT until','time'],['ta','Transport allowance per day','number']];
-function pfUI(){$('#pff').innerHTML=PF.map(([k,l,t])=>t==='chk'?`<div class="nr" data-k="${k}"><span class="grow">${l}</span><div class="swt${S[k]?' on':''}"></div></div>`:`<label>${l}</label><input id="pf_${k}" type="${t}" step="any" value="${S[k]}">`).join('')}
+const PF=[['basic','Basic salary','number'],['cur','Currency','text'],['div','Hourly divisor (basic ÷ this)','number'],['m15','OT 1.5 multiplier','number'],['m20','OT 2.0 multiplier','number'],['ss','Shift start','time'],['se','Shift end','time'],['cut','Early OT 1.5 if check-in before','time'],['post','Hours after shift end are OT 1.5','chk'],['epf','EPF employee %','number'],['lateAllow','Late allowance (minutes per cycle)','number'],['satOn','Half-day is OT 1.5','chk'],['hd','Half-day weekday','day'],['sa','Half-day OT from','time'],['sb','Half-day OT until','time'],['ta','Transport allowance per day','number']];
+function pfUI(){$('#pff').innerHTML=PF.map(([k,l,t])=>t==='chk'?`<div class="nr" data-k="${k}"><span class="grow">${l}</span><div class="swt${S[k]?' on':''}"></div></div>`:t==='day'?`<label>${l}</label><select id="pf_${k}">${DN.map((d,i)=>`<option value="${i}" ${Number(S[k])===i?'selected':''}>${d}</option>`).join('')}</select>`:`<label>${l}</label><input id="pf_${k}" type="${t}" step="any" value="${S[k]}">`).join('')}
 $('#pr').onclick=()=>{if(demoActive){toast('Pay rules are locked during Demo mode');return}pfUI();$('#ps2').classList.add('on');$('#scr').classList.add('on')};
 $('#pff').onclick=e=>{const r=e.target.closest('.nr');if(r)r.querySelector('.swt').classList.toggle('on')};
 $('#pf_x').onclick=()=>closeAll();
-$('#pf_s').onclick=()=>{PF.forEach(([k,l,t])=>{if(t==='chk'){S[k]=$('#pff [data-k="'+k+'"] .swt').classList.contains('on');return}const v=$('#pf_'+k).value;if(t==='number'){const n=parseFloat(v);if(!isNaN(n))S[k]=n}else if(v)S[k]=v});
+$('#pf_s').onclick=()=>{PF.forEach(([k,l,t])=>{if(t==='chk'){S[k]=$('#pff [data-k="'+k+'"] .swt').classList.contains('on');return}const v=$('#pf_'+k).value;if(t==='number'){const n=parseFloat(v);if(!isNaN(n))S[k]=n}else if(t==='day'){const n=parseInt(v,10);if(Number.isInteger(n)&&n>=0&&n<=6)S[k]=n}else if(v)S[k]=v});
  if(!(S.div>0))S.div=220;rates();keep('st2',S);closeAll();build();toast('Pay rules saved')};
 $('#look').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.l==='old'){if(DEMO){toast('Preview: the app switches to your Classic design here');return}try{localStorage.setItem('ui','classic')}catch(_){}location.href='classic.html'}};
 /* cycle sheet */
